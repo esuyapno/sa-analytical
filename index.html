@@ -901,7 +901,7 @@ h2.section-title.wide { max-width: 720px; }
   padding-top: 3rem;
   border-top: 1px solid rgba(201,168,76,0.18);
 }
-.insight-articles-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1.5rem; }
+.insight-articles-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
 .insight-articles-title {
   font-family: var(--font-body);
   font-size: .78rem; font-weight: 500; letter-spacing: .18em; text-transform: uppercase;
@@ -909,8 +909,30 @@ h2.section-title.wide { max-width: 720px; }
   margin: 0;
 }
 .article-swipe { display: none; font-size: .72rem; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: #8a8278; }
-.article-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+/* One sideways row of article cards at every screen size (same pattern as Resources):
+   arrows on larger screens, swipe on phones. */
+.article-grid {
+  display: flex; gap: 1.5rem;
+  overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x mandatory; scroll-padding-left: 5vw; scroll-behavior: smooth;
+  margin: 0 -5vw; padding: .25rem 5vw 1.5rem;
+  scrollbar-width: none;
+}
+.article-grid::-webkit-scrollbar { display: none; }
+.article-grid::after { content: ""; flex: 0 0 1px; }   /* keeps the right gutter at the end */
+.article-arrows { display: flex; gap: .6rem; }
+.article-arrows[hidden] { display: none; }
+.article-arrow {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid rgba(201,168,76,0.45); background: transparent; color: #f5efe6;
+  font-family: var(--font-body); font-size: 1.05rem; line-height: 1; cursor: pointer;
+  transition: background .25s var(--ease), border-color .25s var(--ease), color .25s var(--ease);
+}
+.article-arrow:hover:not(:disabled) { background: #c9aa58; border-color: #c9aa58; color: #1a1a1b; }
+.article-arrow:disabled { opacity: .3; cursor: default; }
+.article-arrow:focus-visible { outline: 2px solid #c9aa58; outline-offset: 3px; }
 .article-card {
+  flex: 0 0 clamp(290px, 28vw, 370px); scroll-snap-align: start;
   display: flex; flex-direction: column; gap: .75rem;
   padding: 2rem;
   background: #1f1f21;
@@ -926,20 +948,13 @@ h2.section-title.wide { max-width: 720px; }
 .article-more { margin-top: auto; padding-top: .5rem; font-size: .76rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: #c9aa58; }
 .article-grid:focus-visible { outline: 2px solid #c9aa58; outline-offset: 4px; }
 
-/* Phones and small tablets: articles become a sideways-swipe row (same pattern as Resources).
-   Each card takes ~82% of the screen so the next one peeks in from the right. */
+/* Phones and small tablets: swipe instead of arrows. Each card takes ~82% of the screen
+   so the next one peeks in from the right. */
 @media (max-width: 768px) {
   .article-swipe { display: inline; }
-  .article-grid {
-    display: flex; gap: 1rem;
-    overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x mandatory; scroll-padding-left: 5vw;
-    margin: 0 -5vw; padding: .25rem 5vw 1.25rem;
-    scrollbar-width: none;
-  }
-  .article-grid::-webkit-scrollbar { display: none; }
-  .article-grid::after { content: ""; flex: 0 0 1px; }   /* keeps the right gutter at the end */
-  .article-card { flex: 0 0 82%; scroll-snap-align: start; }
+  .article-arrows { display: none !important; }
+  .article-grid { gap: 1rem; padding-bottom: 1.25rem; }
+  .article-card { flex-basis: 82%; }
   .article-card:hover { transform: none; }
 }
 @media (max-width: 480px) {
@@ -1753,8 +1768,18 @@ footer .footer-links a:hover {
     <div class="insight-articles-head">
       <h3 class="insight-articles-title">Articles</h3>
       <span class="article-swipe" aria-hidden="true">Swipe &rarr;</span>
+      <div class="article-arrows" hidden>
+        <button class="article-arrow" type="button" data-dir="-1" aria-label="Previous articles">&larr;</button>
+        <button class="article-arrow" type="button" data-dir="1" aria-label="More articles">&rarr;</button>
+      </div>
     </div>
-    <div class="article-grid" role="region" aria-label="Articles" tabindex="0">
+    <div class="article-grid" id="articleTrack" role="region" aria-label="Articles" tabindex="0">
+      <a class="article-card" href="/insights/localisation-and-sustainability/">
+        <span class="article-meta">30 November 2026 · 6 min read</span>
+        <span class="article-title">Localisation and the Drivers of Sustainability: What Makes Change Last</span>
+        <span class="article-desc">Endline results look good. Two years later, the work has gone. The four drivers that make change last, and why localisation strengthens every one.</span>
+        <span class="article-more">Read the article <span aria-hidden="true">&rarr;</span></span>
+      </a>
       <a class="article-card" href="/insights/theory-of-change-for-funders/">
         <span class="article-meta">27 November 2026 · 7 min read</span>
         <span class="article-title">Theory of Change for Funders: A Practical Template</span>
@@ -2517,6 +2542,33 @@ contactForm.addEventListener('submit', async (e) => {
 
     function step() {
       var card = track.querySelector('.res-card');
+      return card ? card.getBoundingClientRect().width + 24 : 320;
+    }
+    function update() {
+      var max = track.scrollWidth - track.clientWidth;
+      arrows.hidden = max <= 4;
+      prev.disabled = track.scrollLeft <= 4;
+      next.disabled = track.scrollLeft >= max - 4;
+    }
+    [prev, next].forEach(function (b) {
+      b.addEventListener('click', function () {
+        track.scrollBy({ left: step() * Number(b.getAttribute('data-dir')), behavior: 'smooth' });
+      });
+    });
+    track.addEventListener('scroll', function () { window.requestAnimationFrame(update); }, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  })();
+
+  (function () {
+    // Arrows for the Insights article row: shown only when the cards do not all fit, disabled at either end.
+    var track  = document.getElementById('articleTrack');
+    var arrows = document.querySelector('.article-arrows');
+    if (!track || !arrows) return;
+    var prev = arrows.querySelector('[data-dir="-1"]');
+    var next = arrows.querySelector('[data-dir="1"]');
+    function step() {
+      var card = track.querySelector('.article-card');
       return card ? card.getBoundingClientRect().width + 24 : 320;
     }
     function update() {
